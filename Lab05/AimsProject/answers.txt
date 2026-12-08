@@ -1,0 +1,92 @@
+============================================================
+LAB 05: ANSWERS TO QUESTIONS
+============================================================
+
+--- Section 4: Update the Cart class and CartTest class ---
+Question:
+Write a toString() method for the DigitalVideoDisc class. What should be the return type of this method?
+
+Answer:
+Kiểu trả về của phương thức `toString()` bắt buộc phải là `String`.
+Lý do: `toString()` được kế thừa/ghi đè từ lớp gốc `java.lang.Object` với chữ ký chuẩn là `public String toString()`. Khi ghi đè trong Java, kiểu trả về phải khớp (hoặc tương thích) với phương thức ở lớp cha, đồng thời `System.out.println(obj)` cũng tự động gọi `toString()` để lấy chuỗi `String` hiển thị ra màn hình.
+
+
+--- Section 6: String, StringBuilder and StringBuffer ---
+Observation (ConcatenationInLoops, GarbageCreator & NoGarbage):
+1. Với `ConcatenationInLoops` (nối 65,536 số ngẫu nhiên):
+   - Dùng toán tử `+` trên `String`: mất khoảng 516 ms.
+   - Dùng `StringBuffer`: mất khoảng 5 ms.
+   - Dùng `StringBuilder`: mất khoảng 3 ms.
+2. Với `GarbageCreator` và `NoGarbage` (đọc toàn bộ file `sample.txt` kích thước 43,160 bytes):
+   - `GarbageCreator` (dùng `outputString += (char) b`): mất khoảng 244 ms (và nếu đọc file thực thi rất lớn vài MB trở lên thì chương trình sẽ chạy cực chậm hoặc treo do tạo quá nhiều đối tượng rác trên Heap và liên tục sao chép mảng ký tự O(N^2)).
+   - `NoGarbage` (dùng `StringBuffer.append((char) b)`): mất khoảng 3 ms.
+3. Giải thích:
+   - `String` là bất biến (immutable). Mỗi lần dùng `+` trong vòng lặp, Java phải cấp phát một đối tượng `String` mới trên Heap và sao chép toàn bộ nội dung cũ + mới, bỏ lại chuỗi cũ làm "rác" (garbage) cho Garbage Collector dọn dẹp.
+   - `StringBuffer` và `StringBuilder` là khả biến (mutable), thao tác trực tiếp trên bộ đệm ký tự nội bộ nên độ phức tạp gần như O(N), nhanh hơn hàng trăm lần và không sinh rác bộ nhớ. `StringBuilder` nhanh hơn `StringBuffer` một chút ở đơn luồng vì không có đồng bộ hóa (`synchronized`).
+
+
+--- Section 14: Constructors of whole classes and parent classes ---
+Questions:
+- Which classes are aggregates of other classes? Checking all constructors of whole classes if they initialize for their parts?
+- Write constructors for parent and child classes. Remove redundant setter methods if any.
+
+Answer:
+1. Các lớp đóng vai trò toàn thể (whole / aggregate) chứa các thành phần (part) trong AIMS:
+   - `Cart` chứa danh sách `Media` (`itemsOrdered`: `ArrayList<Media>`).
+   - `Store` chứa danh sách `Media` (`itemsInStore`: `ArrayList<Media>`).
+   - `CompactDisc` chứa danh sách `Track` (`tracks`: `ArrayList<Track>`).
+   - `Book` chứa danh sách tác giả (`authors`: `List<String>`).
+   Khi khởi tạo các lớp toàn thể này, các collection thành phần đều được khởi tạo sẵn (`new ArrayList<>()`), tránh lỗi `NullPointerException` khi gọi `addMedia`, `addTrack` hoặc `addAuthor`.
+2. Đã viết các constructor cho lớp cha (`Media`, `Disc`) và lớp con (`DigitalVideoDisc`, `CompactDisc`, `Book`, `Track`) sử dụng `super(...)` để truyền dữ liệu chung lên lớp cha, đồng thời giữ lại chỉ các getter cần thiết và loại bỏ các setter dư thừa không dùng đến (như setter cho `id`, `cost`, `category`, `length`, `director`, `artist`, `authors`).
+
+
+--- Section 15: Unique item in a list ---
+Question:
+When overriding the equals() method of the Object class, you will have to cast the Object parameter obj to the type of Object that you are dealing with. If the passing object is not an instance of Media, what happens?
+
+Answer:
+Nếu đối tượng truyền vào KHÔNG phải là một thể hiện của `Media` (ví dụ `null`, một `String`, một `Track`,...) mà ta ép kiểu trực tiếp `(Media) obj` không kiểm tra trước bằng `instanceof`, chương trình sẽ ném ngoại lệ `ClassCastException` lúc chạy (runtime) (hoặc `NullPointerException` nếu `obj == null` và truy cập thuộc tính).
+Cách xử lý đúng: trước khi ép kiểu phải kiểm tra `if (!(o instanceof Media)) return false;` (khi `o == null`, biểu thức `null instanceof Media` cũng trả về `false` an toàn). Sau khi kiểm tra mới ép kiểu `Media other = (Media) o;` và so sánh `title`.
+
+
+--- Section 16: Polymorphism with toString() method ---
+Question:
+Create an ArrayList of Media, add CD, DVD, Book into the list, iterate and call toString(). Observe what happens and explain in detail.
+
+Answer:
+1. Kết quả quan sát được:
+   Dù danh sách được khai báo với kiểu phần tử là lớp cha `List<Media>` và biến vòng lặp là `Media m`, nhưng khi gọi `m.toString()`, chương trình tự động in ra đúng định dạng chi tiết của từng loại đối tượng thực tế:
+   - Phần tử `CompactDisc` in theo `CompactDisc.toString()` (gồm thông tin CD và danh sách Track).
+   - Phần tử `DigitalVideoDisc` in theo `DigitalVideoDisc.toString()` (gồm title, category, director, length, cost).
+   - Phần tử `Book` in theo `Book.toString()` (gồm title, category, authors, content length, cost).
+2. Giải thích chi tiết:
+   Đây là biểu hiện của **tính đa hình động (Runtime Polymorphism / Dynamic Method Dispatch)** trong Java:
+   - Biến `m` có kiểu tĩnh (compile-time type) là `Media`, nhưng trỏ tới đối tượng thực tế (runtime type) trên Heap là `CompactDisc`, `DigitalVideoDisc` hoặc `Book`.
+   - Tại thời điểm biên dịch, trình biên dịch kiểm tra lớp `Media` có phương thức `toString()`.
+   - Tại thời điểm chạy, JVM thực hiện **liên kết động (dynamic binding)** dựa trên kiểu thực tế của đối tượng mà `m` đang trỏ tới, nên gọi đúng phiên bản `toString()` đã được `@Override` ở lớp con tương ứng.
+
+
+--- Section 17: Sort media in the cart ---
+Questions (Comparable interface approach):
+
+1. What class should implement the Comparable interface?
+-> Lớp `Media` nên cài đặt `Comparable<Media>` (`public abstract class Media implements Comparable<Media>`). Khi đó mọi lớp con (`DigitalVideoDisc`, `CompactDisc`, `Book`) đều tự động kế thừa khả năng so sánh và danh sách `ArrayList<Media>` trong `Cart` có thể gọi trực tiếp `Collections.sort(itemsOrdered)`.
+
+2. In those classes, how should you implement the compareTo() method to reflect the ordering that we want?
+-> Trong `Media.compareTo(Media other)`:
+   - Nếu sắp xếp theo `title` rồi đến `cost` giảm dần:
+     So sánh `this.title` với `other.title` (theo thứ tự bảng chữ cái). Nếu khác 0 thì trả về kết quả đó; nếu bằng nhau (cùng title) thì so sánh `Float.compare(other.getCost(), this.getCost())` để giá cao hơn đứng trước.
+   - Hoặc nếu sắp xếp theo `cost` giảm dần rồi đến `title`:
+     So sánh `Float.compare(other.getCost(), this.getCost())`; nếu bằng nhau thì so sánh `title` theo bảng chữ cái.
+
+3. Can we have two ordering rules of the item (by title then cost and by cost then title) if we use this Comparable interface approach?
+-> Không. Với `Comparable<Media>`, một lớp chỉ có thể cài đặt **duy nhất một** phương thức `compareTo(Media)` (tức là chỉ định nghĩa được 1 thứ tự tự nhiên - natural ordering). Nếu muốn hỗ trợ đồng thời nhiều tiêu chí sắp xếp khác nhau (vừa theo title-cost, vừa theo cost-title), ta bắt buộc phải dùng `Comparator<Media>` (như `MediaComparatorByTitleCost` và `MediaComparatorByCostTitle`).
+
+4. Suppose the DVDs have a different ordering rule from the other media types, that is by title, then decreasing length, then cost. How would you modify your code to allow this?
+-> Trong lớp `DigitalVideoDisc`, ta ghi đè (override) phương thức `compareTo(Media other)`:
+   - Kiểm tra nếu `other instanceof DigitalVideoDisc`: ép kiểu `DigitalVideoDisc otherDvd = (DigitalVideoDisc) other;`.
+     + Bước 1: So sánh `title` theo thứ tự chữ cái; nếu khác 0 trả về kết quả.
+     + Bước 2: So sánh độ dài giảm dần `Integer.compare(otherDvd.getLength(), this.getLength())`; nếu khác 0 trả về kết quả.
+     + Bước 3: Trả về kết quả so sánh `cost` (giảm dần hoặc tăng dần theo quy tắc mong muốn, ví dụ `Float.compare(otherDvd.getCost(), this.getCost())`).
+   - Nếu `other` không phải `DigitalVideoDisc`: gọi `super.compareTo(other)` để giữ nguyên quy tắc chung của `Media`.
+   (Ngoài ra, nếu dùng `Comparator<Media>`, ta cũng có thể viết logic kiểm tra `instanceof DigitalVideoDisc` tương tự trong `MediaComparatorByTitleCost`, hoặc lưu ý tính bắc cầu khi trộn lẫn DVD với Book/CD trong cùng một danh sách).
